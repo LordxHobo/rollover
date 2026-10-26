@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rollover</title>
+<meta name="theme-color" content="#0f6b74">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rollover">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+html{-webkit-text-size-adjust:100%}
+body{margin:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+[hidden]{display:none!important}
+button,input,select{-webkit-tap-highlight-color:transparent}
+/* Layout: single narrow column — category picker, input, big result, then all-letters comparison and settings */
+:root {
+  --bg: #f3f5f6;
+  --surface: #ffffff;
+  --fg: #172126;
+  --muted: #5d6b72;
+  --line: #d9e0e3;
+  --accent: #0f6b74;
+  --accent-soft: #dcefef;
+  --warn: #a5431c;
+  --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-num: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11181b; --surface: #182226; --fg: #e4ecee; --muted: #93a3a9;
+    --line: #2a383d; --accent: #5cc3c9; --accent-soft: #173a3d; --warn: #f08a5d;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11181b; --surface: #182226; --fg: #e4ecee; --muted: #93a3a9;
+  --line: #2a383d; --accent: #5cc3c9; --accent-soft: #173a3d; --warn: #f08a5d;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+}
+.wrap {
+  max-width: 560px; margin: 0 auto;
+  padding-block: 28px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 22px;
+}
+h1 { font-size: 1.5rem; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+.sub { color: var(--muted); margin: 4px 0 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  font: 600 0.95rem var(--font-body); color: var(--fg);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+  padding: 7px 14px; cursor: pointer; display: inline-flex; gap: 6px; align-items: baseline;
+}
+.chip small { font: 500 0.75rem var(--font-num); color: var(--muted); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.chip[aria-pressed="true"] small { color: var(--bg); opacity: .85; }
+.chip:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.row-label { font-size: 0.8rem; color: var(--muted); margin: 0 0 6px; }
+.group { display: grid; gap: 12px; }
+label.inp { display: grid; gap: 6px; font-weight: 600; }
+input[type="text"], input[type="number"], select {
+  font: 500 1.05rem var(--font-num); color: var(--fg);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  padding: 12px 14px; width: 100%; min-width: 0;
+}
+.hint { font-size: 0.8rem; color: var(--muted); font-weight: 400; }
+.result {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  padding: 20px; display: grid; gap: 6px;
+}
+.result .big { font: 700 3rem/1.05 var(--font-num); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.result .meta { color: var(--muted); font-size: 0.9rem; }
+.result .meta b { color: var(--fg); font-family: var(--font-num); font-weight: 600; }
+.err { color: var(--warn); font-size: 0.9rem; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+td.num { font-family: var(--font-num); font-weight: 600; }
+tr.on td { background: var(--accent-soft); }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+summary { cursor: pointer; font-weight: 600; }
+.settings { display: grid; gap: 18px; margin-top: 14px; }
+.edit-row { display: grid; grid-template-columns: 70px 1fr auto; gap: 8px; align-items: center; }
+.edit-row input { padding: 9px 10px; font-size: 0.95rem; }
+.map-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; }
+.map-row select, .map-row input { padding: 9px 10px; font-size: 0.95rem; }
+.btn {
+  font: 600 0.9rem var(--font-body); color: var(--fg); background: transparent;
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer;
+}
+.btn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.btn.x { padding: 8px 11px; color: var(--muted); }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.note { font-size: 0.85rem; color: var(--muted); margin: 0; }
+.add-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.btn.add { font-size: 1.05rem; padding: 0 20px; border-radius: 10px; min-height: 48px; }
+.entries { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.entry { font: 600 1rem var(--font-num); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 4px 4px 4px 10px; display: inline-flex; align-items: center; gap: 2px; }
+.entry button { border: 0; background: transparent; color: var(--muted); font-size: 1rem; padding: 4px 8px; cursor: pointer; border-radius: 6px; }
+.entry.pending { border-style: dashed; color: var(--muted); padding-right: 10px; }
+.plus { color: var(--muted); font-family: var(--font-num); }
+.clear { margin-left: auto; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Rollover Calculator</h1>
+    <p class="sub">Add raw numbers. The total rolls over into the next whole number at the category's limit.</p>
+  </header>
+
+  <section class="group">
+    <div>
+      <p class="row-label">Category</p>
+      <div class="chips" id="letterChips"></div>
+    </div>
+  </section>
+
+  <div class="group">
+    <label class="inp" for="expr">Numbers to add</label>
+    <div class="add-row">
+      <input type="text" id="expr" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="e.g. 50 or 1.50">
+      <button class="btn primary add" id="addBtn" type="button" aria-label="Add number">+ Add</button>
+    </div>
+    <span class="hint">No dot = raw number (50). With a dot = already converted, always two digits (1.50, 2.00). You can mix both. What you're typing counts before you tap Add.</span>
+    <div class="entries" id="entries"></div>
+  </div>
+
+  <section class="result" aria-live="polite">
+    <div class="meta" id="resLabel"></div>
+    <div class="big" id="resBig">—</div>
+    <div class="meta" id="resMeta"></div>
+    <div class="err" id="resErr" hidden></div>
+  </section>
+
+  <section>
+    <h2>Same total in every letter category</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Letter</th><th>Rolls over at</th><th>Result</th></tr></thead>
+        <tbody id="allRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details id="settings">
+    <summary>Edit categories</summary>
+    <div class="settings">
+      <div>
+        <h2>Letter categories</h2>
+        <div class="group" id="letterEdit"></div>
+        <div class="btn-row" style="margin-top:10px">
+          <button class="btn" id="addLetter" type="button">Add letter</button>
+          <button class="btn" id="resetAll" type="button">Reset to defaults</button>
+        </div>
+        <p class="note" style="margin-top:8px">Rollover must be between 2 and 100 so the result fits two digits after the dot.</p>
+      </div>
+    </div>
+  </details>
+</div>
+
+<script>
+const DEFAULTS = {
+  letters: [
+    { id: "A", base: 100 }, { id: "B", base: 90 }, { id: "C", base: 80 },
+    { id: "D", base: 75 }, { id: "E", base: 60 }
+  ],
+  selected: "A"
+};
+const KEY = "rollover-calc-v1";
+let state;
+try { state = JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { state = null; }
+if (!state || !Array.isArray(state.letters) || !state.letters.length) state = structuredClone(DEFAULTS);
+delete state.nums;
+if (typeof state.selected !== "string") state.selected = state.selected && state.selected.kind === "letter" ? state.selected.id : state.letters[0].id;
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+const $ = (id) => document.getElementById(id);
+
+function convert(raw, base) {
+  const whole = Math.floor(raw / base);
+  const rest = raw - whole * base;
+  return { whole, rest, text: whole + "." + String(rest).padStart(2, "0") };
+}
+
+function tokenize(str) {
+  const parts = (Array.isArray(str) ? str : str.split(/[+\s]+/)).filter(Boolean);
+  if (!parts.length) return { error: "Add at least one number." };
+  const toks = [];
+  for (const p of parts) {
+    let m;
+    if (/^\d+$/.test(p)) toks.push({ text: p, raw: parseInt(p, 10) });
+    else if ((m = p.match(/^(\d+)[.,](\d{2})$/))) toks.push({ text: m[1] + "." + m[2], whole: +m[1], hund: +m[2] });
+    else if (/^\d+[.,]\d$/.test(p)) return { error: `"${p}" needs two digits after the dot, like ${p.replace(",", ".")}0 or ${p.replace(/[.,]/, ".0")}.` };
+    else return { error: `"${p}" isn't a number this calculator understands.` };
+  }
+  return { toks };
+}
+// Sum tokens for one rollover base. Converted entries are turned back into raw first.
+function sumFor(toks, base) {
+  let sum = 0; const steps = [];
+  for (const t of toks) {
+    if (t.raw !== undefined) { sum += t.raw; steps.push(`${t.raw}`); continue; }
+    if (t.hund >= base) return { error: `${t.text} can't exist here: the part after the dot only goes up to ${String(base - 1).padStart(2, "0")}.` };
+    const r = t.whole * base + t.hund;
+    sum += r; steps.push(`${t.text} (= ${r} raw)`);
+  }
+  return { sum, steps };
+}
+
+function activeLetter() {
+  return state.letters.find(l => l.id === state.selected) || state.letters[0];
+}
+
+function renderChips() {
+  const cur = activeLetter();
+  const lc = $("letterChips"); lc.innerHTML = "";
+  state.letters.forEach(l => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip";
+    b.setAttribute("aria-pressed", l.id === cur.id);
+    b.innerHTML = `${esc(l.id)} <small>${l.base}</small>`;
+    b.onclick = () => { state.selected = l.id; save(); renderAll(); };
+    lc.appendChild(b);
+  });
+}
+
+function renderResult() {
+  renderEntries();
+  const tk = tokenize(currentParts());
+  const L = activeLetter();
+  const r = tk.error ? tk : (L ? sumFor(tk.toks, L.base) : {});
+  const err = $("resErr");
+  $("resLabel").textContent = `Category ${L.id} · rolls over at ${L.base}`;
+  if (r.error) {
+    $("resBig").textContent = "—"; $("resMeta").textContent = "";
+    err.hidden = false; err.textContent = r.error;
+  } else {
+    err.hidden = true;
+    const c = convert(r.sum, L.base);
+    $("resBig").textContent = c.text;
+    const hasConv = tk.toks.some(t => t.raw === undefined);
+    $("resMeta").innerHTML = (hasConv ? `${esc(r.steps.join(" + "))}<br>` : "") + `Raw total <b>${r.sum}</b> = <b>${c.whole}</b> full × ${L.base} + <b>${c.rest}</b> left over`;
+  }
+  const tb = $("allRows"); tb.innerHTML = "";
+  state.letters.forEach(l => {
+    const tr = document.createElement("tr");
+    if (l.id === L.id) tr.className = "on";
+    let val = "—";
+    if (!tk.error) { const s = sumFor(tk.toks, l.base); val = s.error ? "not valid" : convert(s.sum, l.base).text; }
+    tr.innerHTML = `<td><b>${esc(l.id)}</b></td><td class="num">${l.base}</td><td class="num">${val}</td>`;
+    tb.appendChild(tr);
+  });
+}
+
+function renderSettings() {
+  const le = $("letterEdit"); le.innerHTML = "";
+  state.letters.forEach((l, i) => {
+    const row = document.createElement("div"); row.className = "edit-row";
+    row.innerHTML = `<input type="text" id="lid${i}" aria-label="Letter name" value="${esc(l.id)}">
+      <input type="number" id="lbase${i}" aria-label="Rolls over at" min="2" max="100" value="${l.base}">
+      <button class="btn x" type="button" aria-label="Remove ${esc(l.id)}">✕</button>`;
+    const [idIn, baseIn, rm] = row.children;
+    idIn.onchange = () => {
+      const v = idIn.value.trim().toUpperCase();
+      if (!v || state.letters.some((o, j) => j !== i && o.id === v)) { idIn.value = l.id; return; }
+      if (state.selected === l.id) state.selected = v;
+      l.id = v; save(); renderAll();
+    };
+    baseIn.onchange = () => {
+      const v = parseInt(baseIn.value, 10);
+      if (!(v >= 2 && v <= 100)) { baseIn.value = l.base; return; }
+      l.base = v; save(); renderAll();
+    };
+    rm.onclick = () => {
+      if (state.letters.length <= 1) return;
+      state.letters.splice(i, 1);
+      if (state.selected === l.id) state.selected = state.letters[0].id;
+      save(); renderAll();
+    };
+    le.appendChild(row);
+  });
+}
+
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+function nextName(prefix, list) { let k = 1; while (list.some(x => x.id === prefix + k)) k++; return prefix + k; }
+
+$("addLetter").onclick = () => {
+  const codes = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+  const id = codes.find(c => !state.letters.some(l => l.id === c)) || nextName("L", state.letters);
+  state.letters.push({ id, base: 50 }); save(); renderAll();
+};
+$("resetAll").onclick = () => { state = structuredClone(DEFAULTS); save(); renderAll(); };
+let entries = ["1.50", "50"];
+try { const e = JSON.parse(localStorage.getItem(KEY + "-entries")); if (Array.isArray(e)) entries = e; } catch (e) {}
+function saveEntries() { try { localStorage.setItem(KEY + "-entries", JSON.stringify(entries)); } catch (e) {} }
+function pendingValue() { return $("expr").value.trim().replace(",", "."); }
+function currentParts() { const p = pendingValue(); return p ? entries.concat([p]) : entries.slice(); }
+function renderEntries() {
+  const box = $("entries"); box.innerHTML = "";
+  const p = pendingValue();
+  const all = entries.map((v, i) => ({ v, i })).concat(p ? [{ v: p, pending: true }] : []);
+  all.forEach((e, k) => {
+    if (k) { const s = document.createElement("span"); s.className = "plus"; s.textContent = "+"; box.appendChild(s); }
+    const el = document.createElement("span");
+    el.className = "entry" + (e.pending ? " pending" : "");
+    el.textContent = e.v;
+    if (!e.pending) {
+      const x = document.createElement("button"); x.type = "button"; x.textContent = "✕";
+      x.setAttribute("aria-label", "Remove " + e.v);
+      x.onclick = () => { entries.splice(e.i, 1); saveEntries(); renderResult(); };
+      el.appendChild(x);
+    }
+    box.appendChild(el);
+  });
+  if (entries.length) {
+    const c = document.createElement("button"); c.type = "button"; c.className = "btn clear"; c.textContent = "Clear all";
+    c.onclick = () => { entries = []; $("expr").value = ""; saveEntries(); renderResult(); };
+    box.appendChild(c);
+  }
+}
+function addPending() {
+  const p = pendingValue();
+  if (!p) { $("expr").focus(); return; }
+  if (tokenize([p]).error) { renderResult(); return; }
+  entries.push(p); $("expr").value = ""; saveEntries(); renderResult(); $("expr").focus();
+}
+$("expr").addEventListener("input", renderResult);
+$("expr").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === "+" || e.key === " ") { e.preventDefault(); addPending(); } });
+$("addBtn").addEventListener("click", addPending);
+
+function renderAll() { renderChips(); renderResult(); renderSettings(); }
+renderAll();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+}
+</script>
+</body>
+</html>
